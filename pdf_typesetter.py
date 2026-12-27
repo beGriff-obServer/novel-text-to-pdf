@@ -249,6 +249,8 @@ def build_html(pages_html: str, layout: dict, is_dark: bool = True, font_key: st
 
     w_mm = layout["width_mm"]
     h_mm = layout["height_mm"]
+    offset_x_mm = layout.get("offset_x_mm", "0mm")
+    offset_y_mm = layout.get("offset_y_mm", "0mm")
     fh_mm = layout["footer_h_mm"]
     f_pt = float(layout["font_pt"])
     r_pt = float(layout["ruby_pt"])
@@ -293,6 +295,7 @@ def build_html(pages_html: str, layout: dict, is_dark: bool = True, font_key: st
     .text-box {{
       width: {text_box_w_pt:.3f}pt;
       height: {text_box_h_pt:.3f}pt;
+      transform: translate({offset_x_mm}, {offset_y_mm});
       writing-mode: vertical-rl;
       text-orientation: upright;
       font-kerning: none;
