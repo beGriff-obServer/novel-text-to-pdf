@@ -50,37 +50,69 @@ def extract_chapter_title_from_file(item: Path, raw_text: str) -> str:
                 return clean
     return re.sub(r"^\d+_", "", item.stem).strip(" \t\r\n　")
 
-def render_single_pdf(browser, item: Path, raw_text: str, parsed_data, output_path, tmp_dir, layout: dict, is_dark=True, font_key="gothic", show_footer: bool = True):
+def build_cover_page_pdf(browser, tmp_dir, layout: dict, is_dark: bool, font_key: str, book_title: str, cover_image_path: str = "") -> Path | None:
+    img_p = Path(cover_image_path) if cover_image_path and cover_image_path.strip() else None
+    if img_p and img_p.is_file():
+        img_uri = html.escape(img_p.resolve().as_uri(), quote=True)
+        cover_body = (
+            f'<div class="paper-sheet" style="padding:0; margin:0;">'
+            f'<img src="{img_uri}" style="width:100%; height:100%; object-fit:contain; display:block;">'
+            f'</div>'
+        )
+    elif book_title and book_title.strip():
+        cover_body = f'<div class="cover-page">{html.escape(book_title.strip())}</div>'
+    else:
+        return None
+
+    cover_html = build_html(cover_body, layout, is_dark, font_key)
+    c_html = Path(tmp_dir) / "cover_temp.html"
+    c_pdf = Path(tmp_dir) / "cover_temp.pdf"
+    render_html_to_pdf(browser, cover_html, c_pdf, c_html, layout)
+    return c_pdf
+
+def render_single_pdf(browser, item: Path, raw_text: str, parsed_data, output_path, tmp_dir, layout: dict, is_dark=True, font_key="gothic", show_footer: bool = True, cover_image_path: str = ""):
     pages_html, bookmarks = parsed_data
     t_html = Path(tmp_dir) / f"{item.stem}_temp.html"
     t_pdf = Path(tmp_dir) / f"{item.stem}_temp.pdf"
 
     render_html_to_pdf(browser, build_html(pages_html, layout, is_dark, font_key), t_pdf, t_html, layout)
 
-    reader, writer = PdfReader(str(t_pdf)), PdfWriter()
+    writer = PdfWriter()
+    page_offset = 0
+
+    if cover_image_path and cover_image_path.strip():
+        c_pdf = build_cover_page_pdf(browser, tmp_dir, layout, is_dark, font_key, "", cover_image_path)
+        if c_pdf:
+            c_reader = PdfReader(str(c_pdf))
+            for p in c_reader.pages:
+                writer.add_page(p)
+            page_offset = len(c_reader.pages)
+
+    reader = PdfReader(str(t_pdf))
     for p in reader.pages:
         writer.add_page(p)
+
     if not bookmarks:
         bookmarks = [(extract_chapter_title_from_file(item, raw_text), 0, 1)]
-    write_bookmarks(writer, bookmarks, len(reader.pages))
+    shifted_bookmarks = [(t, idx + page_offset, lvl) for t, idx, lvl in bookmarks]
+    write_bookmarks(writer, shifted_bookmarks, len(reader.pages) + page_offset)
+
     with open(output_path, "wb") as f:
         writer.write(f)
 
-def render_merged_pdf(browser, txt_files, output_path, tmp_dir, layout: dict, is_dark, font_key, use_cover, book_title, show_footer, progress_cb, cancel_flag):
+def render_merged_pdf(browser, txt_files, output_path, tmp_dir, layout: dict, is_dark, font_key, use_cover, book_title, show_footer, progress_cb, cancel_flag, cover_image_path: str = ""):
     writer = PdfWriter()
     all_bookmarks = []
     current_page_count = 0
     body_page_num = 1
 
-    if use_cover and book_title.strip():
-        cover_html = build_html(f'<div class="cover-page">{html.escape(book_title.strip())}</div>', layout, is_dark, font_key)
-        c_html = Path(tmp_dir) / "cover_temp.html"
-        c_pdf = Path(tmp_dir) / "cover_temp.pdf"
-        render_html_to_pdf(browser, cover_html, c_pdf, c_html, layout)
-        c_reader = PdfReader(str(c_pdf))
-        for p in c_reader.pages:
-            writer.add_page(p)
-        current_page_count += len(c_reader.pages)
+    if use_cover:
+        c_pdf = build_cover_page_pdf(browser, tmp_dir, layout, is_dark, font_key, book_title, cover_image_path)
+        if c_pdf:
+            c_reader = PdfReader(str(c_pdf))
+            for p in c_reader.pages:
+                writer.add_page(p)
+            current_page_count += len(c_reader.pages)
 
     total = len(txt_files)
     for idx, item in enumerate(txt_files, 1):
