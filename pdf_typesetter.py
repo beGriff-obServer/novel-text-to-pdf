@@ -34,7 +34,7 @@ def make_ruby_html(b: str, rt: str, layout: dict) -> str:
         style_attr = ''
     return f'<ruby>{html.escape(b)}<rt{style_attr}>{html.escape(rt)}</rt></ruby>'
 
-def tokenize_line(line: str, layout: dict) -> list[tuple]:
+def tokenize_line(line: str, layout: dict, bouten_char: str = "•") -> list[tuple]:
     line = line.replace("(", "（").replace(")", "）")
     line = RE_RUBY_PIPE_ANGLE.sub('\x00R:\\1:\\2\x00', line)
     line = RE_RUBY_PIPE_PAREN.sub('\x00R:\\1:\\2\x00', line)
@@ -53,8 +53,9 @@ def tokenize_line(line: str, layout: dict) -> list[tuple]:
                 _, b, rt = c.split(':', 2)
                 tokens.append((make_ruby_html(b, rt, layout), len(b), b, rt))
             elif c.startswith('B:'):
+                b_cls = "bouten-sesame" if bouten_char == "﹅" else "bouten-rt"
                 for ch in c[2:]:
-                    tokens.append((f'<ruby>{html.escape(ch)}<rt class="bouten-rt" style="padding-top:{dot_pad}pt;">•</rt></ruby>', 1, ch, None))
+                    tokens.append((f'<ruby>{html.escape(ch)}<rt class="{b_cls}" style="padding-top:{dot_pad}pt;">{html.escape(bouten_char)}</rt></ruby>', 1, ch, None))
         else:
             for ch in part:
                 esc = "&#12288;" if ch == "\u3000" else ("&nbsp;" if ch == " " else html.escape(ch))
@@ -176,8 +177,8 @@ def wrap_tokens(tokens: list[tuple], layout: dict) -> list[str]:
         lines.append("".join(cur))
     return lines
 
-def build_pages(doc: str, layout: dict, start_page_num: int = 1, show_footer: bool = True) -> tuple[str, list[tuple[str, int, int]]]:
-    rows = collect_doc_rows(doc, layout)
+def build_pages(doc: str, layout: dict, start_page_num: int = 1, show_footer: bool = True, bouten_char: str = "•") -> tuple[str, list[tuple[str, int, int]]]:
+    rows = collect_doc_rows(doc, layout, bouten_char)
     lines_per_page = layout["lines"]
     pages, cur, bms = [], [], []
     for r in rows:
@@ -227,15 +228,15 @@ def render_page_html(rows: list[tuple[str, int]], lines_per_page: int, page_num:
         '\n</div>'
     )
 
-def collect_doc_rows(raw_text: str, layout: dict) -> list[dict]:
+def collect_doc_rows(raw_text: str, layout: dict, bouten_char: str = "•") -> list[dict]:
     rows = []
     for src in raw_text.splitlines():
         head = parse_heading_line(src.lstrip("\ufeff"))
         if head:
             lv, label, do_brk = head
-            rows.extend([{"txt": w, "lv": lv, "brk": do_brk and k == 0, "mark": strip_ruby_for_bookmark(label).strip() if k == 0 else ""} for k, w in enumerate(wrap_tokens(tokenize_line(label, layout), layout) or ["\u3000"])])
+            rows.extend([{"txt": w, "lv": lv, "brk": do_brk and k == 0, "mark": strip_ruby_for_bookmark(label).strip() if k == 0 else ""} for k, w in enumerate(wrap_tokens(tokenize_line(label, layout, bouten_char), layout) or ["\u3000"])])
         else:
-            rows.extend([{"txt": w, "lv": 0, "brk": False, "mark": ""} for w in (wrap_tokens(tokenize_line(src.lstrip("\ufeff"), layout), layout) or ["\u3000"])])
+            rows.extend([{"txt": w, "lv": 0, "brk": False, "mark": ""} for w in (wrap_tokens(tokenize_line(src.lstrip("\ufeff"), layout, bouten_char), layout) or ["\u3000"])])
     return rows
 
 def get_theme(dark: bool, fk: str) -> tuple[str, str, str, str]:
@@ -336,6 +337,10 @@ def build_html(pages_html: str, layout: dict, is_dark: bool = True, font_key: st
     }}
     rt.bouten-rt {{
       font-family: {dot_fonts};
+      font-size: {r_pt}pt;
+    }}
+    rt.bouten-sesame {{
+      font-family: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", serif;
       font-size: {r_pt}pt;
     }}
     .cover-page {{

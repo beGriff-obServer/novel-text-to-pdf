@@ -100,7 +100,7 @@ def render_single_pdf(browser, item: Path, raw_text: str, parsed_data, output_pa
     with open(output_path, "wb") as f:
         writer.write(f)
 
-def render_merged_pdf(browser, txt_files, output_path, tmp_dir, layout: dict, is_dark, font_key, use_cover, book_title, show_footer, progress_cb, cancel_flag, cover_image_path: str = ""):
+def render_merged_pdf(browser, txt_files, output_path, tmp_dir, layout: dict, is_dark, font_key, use_cover, book_title, show_footer, progress_cb, cancel_flag, cover_image_path: str = "", bouten_char: str = "•"):
     writer = PdfWriter()
     all_bookmarks = []
     current_page_count = 0
@@ -121,7 +121,7 @@ def render_merged_pdf(browser, txt_files, output_path, tmp_dir, layout: dict, is
         progress_cb(idx, total, item.name)
 
         raw_text = load_text_safely(item)
-        pages_html, bookmarks = build_pages(raw_text, layout, start_page_num=body_page_num, show_footer=show_footer)
+        pages_html, bookmarks = build_pages(raw_text, layout, start_page_num=body_page_num, show_footer=show_footer, bouten_char=bouten_char)
         t_html = Path(tmp_dir) / f"part_{idx:04d}.html"
         t_pdf = Path(tmp_dir) / f"part_{idx:04d}.pdf"
 
