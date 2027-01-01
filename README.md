@@ -68,6 +68,9 @@ v4.1より、機能追加や保守が行いやすいよう4つのモジュール
 * `pdf_typesetter.py`：ルビ・傍点解析・禁則処理・HTML組版エンジン
 * `pdf_renderer.py`：PDF描画・表紙画像配置・ノンブル配置・しおり生成・結合エンジン
 
+![モジュール構成の図解](module_concept.png)
+*※素人作の図解ですが、モジュール分割のイメージが伝わりやすいよう載せています！*
+
 ## 姉妹ツール（Wordからの移行連携）
 
 * **[Word（.docx）→ カクヨム記法テキスト 一括変換ツール（novel-word-to-text）](https://github.com/beGriff-obServer/novel-word-to-text)**
